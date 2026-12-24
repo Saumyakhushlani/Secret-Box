@@ -13,6 +13,7 @@ import {
 
   Sparkles,
   Link as LinkIcon,
+  Trash2,
 } from "lucide-react";
 import { HomeIcon, LogOut } from "lucide-react";
 
@@ -31,6 +32,8 @@ export default function Home() {
   const [publicShareId, setPublicShareId] = useState(null);
   const [shareLoading, setShareLoading] = useState(false);
   const [copiedPublicLink, setCopiedPublicLink] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -109,6 +112,66 @@ export default function Home() {
       setTimeout(() => setCopiedPublicLink(false), 2000);
     } catch (error) {
       console.log("Error copying public link", error);
+    }
+  };
+
+  const toggleSelect = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) =>
+      prev.length === messages.length ? [] : messages.map((m) => m.id)
+    );
+  };
+
+  const deleteMessages = async (ids) => {
+    if (!ids.length) return;
+    const label =
+      ids.length === 1 ? "this message" : `${ids.length} selected messages`;
+    if (!window.confirm(`Delete ${label}? This cannot be undone.`)) return;
+
+    setDeleting(true);
+    try {
+      await axios.delete("/api/user/responses", { data: { ids } });
+      const idSet = new Set(ids);
+      setMessages((prev) => prev.filter((m) => !idSet.has(m.id)));
+      setSelectedIds((prev) => prev.filter((id) => !idSet.has(id)));
+      if (selectedMessage && idSet.has(selectedMessage.id)) {
+        setSelectedMessage(null);
+      }
+      toast.success(
+        ids.length === 1 ? "Message deleted" : `${ids.length} messages deleted`
+      );
+    } catch (error) {
+      toast.error("Failed to delete message(s)");
+    } finally {
+      setDeleting(false);
+    }
+  };
+
+  const deleteAllMessages = async () => {
+    if (!messages.length) return;
+    if (
+      !window.confirm(
+        `Delete all ${messages.length} messages? This cannot be undone.`
+      )
+    )
+      return;
+
+    setDeleting(true);
+    try {
+      await axios.delete("/api/user/responses", { data: { all: true } });
+      setMessages([]);
+      setSelectedIds([]);
+      setSelectedMessage(null);
+      toast.success("All messages deleted");
+    } catch (error) {
+      toast.error("Failed to delete all messages");
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -359,13 +422,45 @@ export default function Home() {
         </motion.div>
 
         <motion.div className="max-w-4xl mx-auto" variants={itemVariants}>
-          <div className="flex items-center justify-between mb-8">
+          <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
             <div className="flex items-center gap-3">
               <MessageCircle className="w-7 h-7 text-blue-600" />
               <h2 className="text-3xl font-bold text-gray-800">
                 Your Messages
               </h2>
             </div>
+
+            {messages.length > 0 && (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={toggleSelectAll}
+                  disabled={deleting}
+                  className="px-3 py-2 text-sm font-medium rounded-xl border border-gray-200 bg-gray-50 hover:bg-gray-100 text-gray-700 transition-colors disabled:opacity-50"
+                >
+                  {selectedIds.length === messages.length
+                    ? "Deselect All"
+                    : "Select All"}
+                </button>
+                {selectedIds.length > 0 && (
+                  <button
+                    onClick={() => deleteMessages(selectedIds)}
+                    disabled={deleting}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl bg-red-600 hover:bg-red-700 text-white transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                    Delete Selected ({selectedIds.length})
+                  </button>
+                )}
+                <button
+                  onClick={deleteAllMessages}
+                  disabled={deleting}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-600 transition-colors disabled:opacity-50"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Delete All
+                </button>
+              </div>
+            )}
           </div>
 
           <motion.div className="grid gap-4" variants={containerVariants}>
@@ -381,8 +476,16 @@ export default function Home() {
                 }}
                 layout
               >
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
+                <div className="flex items-start justify-between gap-3">
+                  <input
+                    type="checkbox"
+                    aria-label="Select message"
+                    checked={selectedIds.includes(msg.id)}
+                    onClick={(e) => e.stopPropagation()}
+                    onChange={() => toggleSelect(msg.id)}
+                    className="mt-2 h-4 w-4 accent-blue-600 cursor-pointer shrink-0"
+                  />
+                  <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-3 mb-3">
                       <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-indigo-500 rounded-full flex items-center justify-center text-white text-lg shadow-md">
                         💬
@@ -392,7 +495,20 @@ export default function Home() {
                       {msg.text}
                     </p>
                   </div>
-                  <Eye className="w-5 h-5 text-blue-500 opacity-50" />
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Eye className="w-5 h-5 text-blue-500 opacity-50" />
+                    <button
+                      aria-label="Delete message"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        deleteMessages([msg.id]);
+                      }}
+                      disabled={deleting}
+                      className="p-2 rounded-lg text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
               </motion.div>
             ))}
@@ -427,14 +543,24 @@ export default function Home() {
                     </h3>
                   </div>
                 </div>
-                <motion.button
-                  onClick={() => setSelectedMessage(null)}
-                  className="w-8 h-8 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-600 transition-colors"
-                  whileHover={{ scale: 1.1 }}
-                  whileTap={{ scale: 0.9 }}
-                >
-                  <X className="w-4 h-4" />
-                </motion.button>
+                <div className="flex items-center gap-2">
+                  <button
+                    aria-label="Delete message"
+                    onClick={() => deleteMessages([selectedMessage.id])}
+                    disabled={deleting}
+                    className="w-8 h-8 bg-red-50 hover:bg-red-100 rounded-full flex items-center justify-center text-red-600 transition-colors disabled:opacity-50"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                  <motion.button
+                    onClick={() => setSelectedMessage(null)}
+                    className="w-8 h-8 bg-gray-100 hover:bg-gray-200 rounded-full flex items-center justify-center text-gray-600 transition-colors"
+                    whileHover={{ scale: 1.1 }}
+                    whileTap={{ scale: 0.9 }}
+                  >
+                    <X className="w-4 h-4" />
+                  </motion.button>
+                </div>
               </div>
 
               <div className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-100">
