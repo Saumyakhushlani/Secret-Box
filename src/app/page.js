@@ -301,7 +301,9 @@ export default function Home() {
         <motion.div className="max-w-2xl mx-auto mb-12" variants={itemVariants}>
           {userId ? (
             <motion.div
+              key="link-card"
               className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-6 border border-blue-200 shadow-lg"
+              animate={{ opacity: 1 }}
               whileHover={{ scale: 1.02 }}
               transition={{ type: "spring", stiffness: 300 }}
             >
@@ -404,6 +406,7 @@ export default function Home() {
             </motion.div>
           ) : (
             <motion.div
+              key="link-loading"
               className="bg-gradient-to-br from-blue-50 to-indigo-50 rounded-2xl p-8 text-center border border-blue-200"
               animate={{ opacity: [0.5, 1, 0.5] }}
               transition={{ repeat: Infinity, duration: 2 }}
