@@ -25,6 +25,11 @@ const userSchema = new mongoose.Schema({
   },
   refreshToken: String,
   accessToken: String,
+  publicShareId: {
+    type: String,
+    unique: true,
+    sparse: true,
+  },
   nglResponse: [
     {
       response: {

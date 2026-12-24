@@ -28,6 +28,9 @@ export default function Home() {
   const [selectedMessage, setSelectedMessage] = useState(null);
   const [copiedLink, setCopiedLink] = useState(false);
   const [messages, setMessages] = useState([]);
+  const [publicShareId, setPublicShareId] = useState(null);
+  const [shareLoading, setShareLoading] = useState(false);
+  const [copiedPublicLink, setCopiedPublicLink] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -60,11 +63,52 @@ export default function Home() {
 
   const getId = async () => {
     try {
-      const response = await axios.get("/api/user/me");
-      setUserId(response.data.userId);
-      console.log("UserId from API", response.data.userId);
+      const [meRes, shareRes] = await Promise.all([
+        axios.get("/api/user/me"),
+        axios.get("/api/user/share"),
+      ]);
+      setUserId(meRes.data.userId);
+      setPublicShareId(shareRes.data.publicShareId);
     } catch (error) {
       console.log("Error in Fetching User Id from Token", error);
+    }
+  };
+
+  const createPublicLink = async () => {
+    setShareLoading(true);
+    try {
+      const response = await axios.post("/api/user/share");
+      setPublicShareId(response.data.publicShareId);
+      toast.success("Public responses link created");
+    } catch (error) {
+      toast.error("Failed to create public link");
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const revokePublicLink = async () => {
+    setShareLoading(true);
+    try {
+      await axios.delete("/api/user/share");
+      setPublicShareId(null);
+      toast.success("Public responses link disabled & revoked");
+    } catch (error) {
+      toast.error("Failed to revoke public link");
+    } finally {
+      setShareLoading(false);
+    }
+  };
+
+  const copyPublicLink = async () => {
+    try {
+      await navigator.clipboard.writeText(
+        `${window.location.origin}/responses/${publicShareId}`
+      );
+      setCopiedPublicLink(true);
+      setTimeout(() => setCopiedPublicLink(false), 2000);
+    } catch (error) {
+      console.log("Error copying public link", error);
     }
   };
 
@@ -245,6 +289,55 @@ export default function Home() {
                   anonymous messages!
                 </p>
               </motion.div>
+
+              <div className="mt-6 pt-6 border-t border-blue-200">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                  <h4 className="text-base font-semibold text-gray-800 flex items-center gap-2">
+                    <Eye className="w-4 h-4 text-blue-600" />
+                    Public Responses Link
+                  </h4>
+                  <span className="text-xs text-gray-500">
+                    Anyone with this link can view responses without login
+                  </span>
+                </div>
+
+                {publicShareId ? (
+                  <div className="space-y-3">
+                    <div className="bg-white rounded-xl p-3 border border-blue-100">
+                      <code className="text-blue-700 text-sm break-all">
+                        {`${window.location.origin}/responses/${publicShareId}`}
+                      </code>
+                    </div>
+                    <div className="flex gap-3">
+                      <button
+                        onClick={copyPublicLink}
+                        className="flex-1 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 text-white py-2.5 px-4 rounded-xl font-medium transition-colors text-sm"
+                      >
+                        <Copy className="w-4 h-4" />
+                        {copiedPublicLink ? "Copied!" : "Copy Responses Link"}
+                      </button>
+                      <button
+                        onClick={revokePublicLink}
+                        disabled={shareLoading}
+                        className="flex items-center justify-center gap-2 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 py-2.5 px-4 rounded-xl font-medium transition-colors text-sm disabled:opacity-50"
+                      >
+                        {shareLoading ? "Revoking..." : "Disable & Revoke"}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    onClick={createPublicLink}
+                    disabled={shareLoading}
+                    className="w-full flex items-center justify-center gap-2 bg-white hover:bg-blue-100 text-blue-700 border border-blue-200 py-2.5 px-4 rounded-xl font-medium transition-colors text-sm disabled:opacity-50"
+                  >
+                    <Eye className="w-4 h-4" />
+                    {shareLoading
+                      ? "Creating..."
+                      : "Create Public Responses Link"}
+                  </button>
+                )}
+              </div>
             </motion.div>
           ) : (
             <motion.div
